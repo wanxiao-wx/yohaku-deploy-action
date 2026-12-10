@@ -109,6 +109,44 @@ jobs:
           node-version: ${{ matrix.node-version }}
           cache: 'pnpm'
       - uses: jongwooo/next-cache@v1
+      - name: Set shiyi.dev footer links
+        run: |
+          node <<'NODE'
+          const { readFileSync, writeFileSync } = require('node:fs')
+
+          const footerPath = 'apps/web/src/components/layout/footer/FooterInfo.tsx'
+          const replacements = [
+            ['href="/feed"', 'href="https://tz.wanxiao.ovh/"'],
+            ["t('rss_subscribe')", "t('footer_monitor')"],
+            ['href="/sitemap.xml"', 'href="https://sun.wanxiao.ovh/"'],
+            ["t('sitemap')", "t('footer_navigation_page')"],
+          ]
+
+          let footer = readFileSync(footerPath, 'utf8')
+          for (const [original, replacement] of replacements) {
+            if (footer.split(original).length !== 2) {
+              throw new Error(`Expected exactly one ${original} in ${footerPath}`)
+            }
+            footer = footer.replace(original, replacement)
+          }
+          writeFileSync(footerPath, footer)
+
+          const labels = {
+            zh: ['探针', '导航页'],
+            'zh-TW': ['探針', '導覽頁'],
+            en: ['Server Status', 'Navigation'],
+            ja: ['サーバー稼働状況', 'ナビゲーション'],
+            ko: ['서버 상태', '탐색 페이지'],
+          }
+          for (const [locale, [monitor, navigation]] of Object.entries(labels)) {
+            const path = `apps/web/src/messages/${locale}/common.json`
+            const messages = JSON.parse(readFileSync(path, 'utf8'))
+            messages.footer_monitor = monitor
+            messages.footer_navigation_page = navigation
+            delete messages.sitemap
+            writeFileSync(path, `${JSON.stringify(messages, null, 2)}\n`)
+          }
+          NODE
       - name: Install dependencies
         run: pnpm install
       - name: Build project
